@@ -1,0 +1,284 @@
+% Compile with the workspace XeLaTeX (latexmk) recipe.
+% Independent learning template; no lecture setup/ files are required.
+% Prompts adapted from Cornell note-taking and Open University learning journals.
+% Sources and usage: learning-notes/README.md in the workspace root.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[UTF8,scheme=plain,fontset=fandol]{ctex}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{needspace}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{hyperref}
+\usepackage{xurl}
+\hypersetup{colorlinks=true,urlcolor=blue,linkcolor=black}
+\urlstyle{same}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{2em}
+\setlist[itemize]{noitemsep,topsep=3pt}
+\titlespacing*{\section}{0pt}{2.5ex plus .8ex minus .2ex}{1.1ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{2.2ex plus .6ex minus .2ex}{.8ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{1.7ex plus .5ex minus .2ex}{.7ex plus .2ex}
+\newcommand{\prompt}[1]{\textcolor{gray}{\textit{#1}}}
+\newcommand{\todo}[1]{\textcolor{gray}{[TODO: #1]}}
+\newcommand{\question}[1]{\textcolor{blue}{[Question: #1]}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\allowdisplaybreaks
+
+\title{Introduction to HPC: Notes 1}
+\author{Yang Chen}
+\date{2026-11-26}
+\makeatletter
+\hypersetup{pdftitle={\@title},pdfauthor={\@author}}
+\makeatother
+
+\begin{document}
+\maketitle
+
+% BEGIN LEARNING ENTRY
+\textbf{Source and location:}
+EPCC's \textit{Introduction to HPC}, Part 1.\\
+See
+\href{https://epcced.github.io/Intro-to-HPC/Part1_Supercomputing/Introduction_to_Supercomputing/}
+     {Introduction to Supercomputing} and
+\href{https://epcced.github.io/Intro-to-HPC/Part1_Supercomputing/Understanding_Supercomputing/}
+     {Understanding Supercomputing}.
+
+\section{Concept List}
+
+The main concepts I learned in this course are listed below.
+
+\begin{itemize}
+  \item Supercomputers
+  \item Parallelism
+  \item Supercomputing
+    \begin{itemize}
+      \item Processors
+      \item Performance
+      \item Benchmarking
+    \end{itemize}
+  \item HPC system architecture
+  \item Moore's law
+\end{itemize}
+
+\section{What do these concepts mean?}
+
+\subsection{Supercomputers}
+
+A supercomputer is a machine that can carry out large computations rapidly.
+This sounds simple, but describing and measuring that speed takes a little
+more work.
+
+For example, how do we measure speed? The clock speed tells us how many
+cycles a processor core runs in one second. In one cycle, the core can
+perform several additions and multiplications. We can measure the rate of
+these calculations in floating-point operations per second
+(\(\mathrm{FLOP/s}\)).
+
+To be concrete, consider a CPU core with a clock speed of
+\(2.5\,\mathrm{GHz}\). Suppose it can do four additions and four
+multiplications per cycle at a given precision. Its peak rate is
+\[
+  \frac{2.5 \times 10^9\,\mathrm{cycles}}{\mathrm{s}}
+    \times \frac{8\,\mathrm{FLOP}}{\mathrm{cycle}}
+  = 20\,\mathrm{GFLOP/s}.
+\]
+So, to put it simply, we use supercomputers to do a huge number of
+floating-point additions and multiplications very quickly. Many problems in
+modern science and engineering require this kind of computation.
+
+The next question comes naturally. How do we make this possible? This is the
+core question we need to answer about supercomputers.
+
+\subsection{Parallelism}
+
+One intuitive way is to use a large number of CPU cores, and this is what
+people do.
+
+But the difficulty is also obvious. How do we connect these cores and get
+them to work together? Parallelism means doing several parts of the work at
+the same time. Communication and coordination make that possible when the
+parts depend on each other.
+
+\subsection{Supercomputing}
+
+Supercomputing means using supercomputers to solve demanding problems.
+To make this idea more concrete, we need to introduce and clarify several
+important concepts.
+
+\subsubsection{Processors}
+
+We mentioned the CPU earlier. It is one kind of processor. A single CPU
+can have many cores. Each core runs at a clock frequency, which can vary.
+The cores can access the same RAM and communicate by reading and writing
+shared data.
+
+You may also have heard of the GPU, or graphics processing unit. It is
+important in modern supercomputing, where it is often used as an accelerator.
+We will return to GPUs later.
+
+The CPU executes instructions, including floating-point operations. Several
+of the concepts that follow help explain how to get multiple cores and
+processors to work together.
+
+Then you may ask why we can't put many more cores on one chip to avoid
+communication between CPUs. The straightforward answer is that cores on the
+same chip still need to communicate. And why can't we just make the cores
+larger and larger? Chip size, power use, cooling, and manufacturing costs
+all matter. A supercomputer CPU works on the same basic principles as a
+laptop CPU, though the chips are designed for different demands. Power and
+heat also help explain why clock speeds have been harder to raise.
+
+\subsubsection{Performance}
+
+We can describe performance by measuring how fast a computer runs a
+particular workload. I gave one example earlier, where the peak rate was
+\(20\,\mathrm{GFLOP/s}\). What might we measure on the same core?
+Suppose a calculation on that core performs \(6 \times 10^9\) floating-point
+operations at the same precision and takes \(0.50\,\mathrm{s}\). Its average
+rate over the run is
+\[
+  \frac{6 \times 10^9\,\mathrm{FLOP}}{0.50\,\mathrm{s}}
+  = 12\,\mathrm{GFLOP/s}.
+\]
+That is \(60\%\) of the theoretical peak in the example. The core might spend
+some of its time waiting for data, or the program might have too few
+independent operations to keep its arithmetic units busy. For a simulation
+I want to finish, the elapsed time for the full run is often the most useful
+performance measure.
+
+\subsubsection{Benchmarking}
+
+The term benchmark refers to a standard test that gives us a picture
+of how fast a supercomputer runs a particular workload.
+
+You may wonder why the clock speed and the peak rate in FLOP/s are not
+enough. The peak rate is a theoretical limit at a given clock speed and
+precision. A benchmark tells us what the machine actually achieves on
+a specific task.
+
+For supercomputers, a typical benchmark is
+\href{https://netlib.org/benchmark/hpl/}{High Performance Linpack (HPL)}.
+It uses LU factorization with partial pivoting to solve a large, dense
+linear system \(A\mathbf{x}=\mathbf{b}\) in double precision. This is a
+useful test of floating-point performance because the computation involves
+many additions and multiplications.
+
+\Needspace{.58\textheight}
+\subsection{HPC System Architecture}
+
+A picture is worth a thousand words, so look at Figure~\ref{fig:epcc-architecture}
+to get a general idea of HPC system architecture.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{epcc-hpc-system-architecture.png}
+  \caption{Supercomputer architecture.
+    Image \textcopyright{} SURFsara, via
+    \href{https://epcced.github.io/Intro-to-HPC/Part1_Supercomputing/Understanding_Supercomputing/}
+         {EPCC}.}
+  \label{fig:epcc-architecture}
+\end{figure}
+
+We can see several important parts in this figure.
+
+\subsubsection{Login Nodes}
+
+Interactive nodes are the users' entry point to the cluster. A user connects
+from their laptop to an interactive node, also called a login node. From
+there, they can submit a job to the batch system or view its output on
+shared storage.
+
+\subsubsection{Batch System}
+
+The batch system receives jobs submitted from the interactive nodes and
+allocates resources such as CPU cores. In simple terms, it queues jobs and
+decides when to start them so the supercomputer can use its resources
+efficiently.
+
+\subsubsection{Compute Nodes}
+
+Each computer that runs jobs is called a compute node, and a supercomputer
+has many of them. These nodes are connected by a high-speed network called
+an interconnect. Each node has its own CPUs and RAM. When a job produces
+results, it can write them to shared storage. This is how a typical HPC
+cluster works.
+
+\subsection{Moore's Law}
+
+Moore's law is a well-known observation in computing. It says that the
+number of transistors on a chip roughly doubles every two years. It is an
+empirical trend.
+\href{https://www.intel.com/content/www/us/en/newsroom/tech101/manufacturing/understanding-moores-law.html}
+{Intel's overview} gives the historical context.
+
+But why do we introduce it here? It gives us some context for understanding
+why today's supercomputers use so many cores.
+
+In the early days, the number of transistors grew and clock speeds increased.
+Eventually, power use and heat made it harder to keep raising clock speeds.
+Transistor counts could still grow, and one way to use the extra transistors
+was to put more cores on each chip.
+
+Even as clock speeds rose more slowly, we still needed more computing power
+for complicated calculations and simulations. One way to get it is to use
+more CPU cores, so long as the program can divide the work among them.
+That is the basic idea behind modern supercomputers.
+
+\section{How do these concepts fit together?}
+
+I have made some connections in the previous section. Figure~\ref{fig:hpc-concepts}
+puts them together by following a simulation through the cluster. I submit
+it from a login node. The scheduler assigns compute nodes, and the program
+divides the work across cores or GPUs.
+The program exchanges data as it runs and saves its results to shared storage.
+The hardware gives me an estimate of peak throughput. Timing a benchmark or
+my own simulation tells me how much of that performance the workload can use.
+
+\begin{figure}[htbp]
+  \centering
+  % This TikZ picture is also exported as hpc-concepts.svg.
+  \begin{tikzpicture}[
+    component/.style={
+      draw=blue!45!black, fill=blue!4, rounded corners=2pt, semithick,
+      align=center, text width=30mm, minimum height=12mm, inner sep=2pt,
+      font=\small
+    },
+    flow/.style={-{Stealth[length=2mm]}, semithick},
+    files/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}, semithick},
+    note/.style={font=\scriptsize, inner sep=2pt, fill=white}
+  ]
+    \node[component] (login) at (0,0) {Login node\\{\footnotesize Prepare a job}};
+    \node[component] (scheduler) at (5.4,0)
+      {Batch scheduler\\{\footnotesize Queue and allocate}};
+    \node[component] (compute) at (10.8,0)
+      {Compute nodes\\{\footnotesize CPUs and GPUs}};
+    \node[component] (storage) at (5.4,-2)
+      {Shared storage\\{\footnotesize Inputs and outputs}};
+    \node[component] (benchmark) at (10.8,-2)
+      {Benchmark\\{\footnotesize Measure a workload}};
+    \draw[flow] (login.east) -- node[note,above] {submit} (scheduler.west);
+    \draw[flow] (scheduler.east) -- node[note,above] {dispatch} (compute.west);
+    \draw[files] (login.south) |- node[note,below,pos=0.75] {access files} (storage.west);
+    \draw[files] (compute.south west) -- node[note,below,sloped] {read/write} (storage.north east);
+    \draw[flow] (compute.south) -- node[note,right] {time a run} (benchmark.north);
+  \end{tikzpicture}
+  \caption{A batch job's path through a cluster, and where performance is measured.}
+  \label{fig:hpc-concepts}
+\end{figure}
+
+\section{Where I stopped}
+
+\textbf{What I can explain now:}
+
+\textbf{Still unclear:}
+
+\textbf{Next small step:}
+
+\end{document}
